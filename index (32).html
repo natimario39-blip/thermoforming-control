@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Thermoforming HMI</title>
+<script src="cordova.js"></script>
+<style>
+:root{--bg:#0b1522;--p:#121e30;--p2:#16253a;--ln:#22344f;--tx:#dbe7f5;--dim:#8497b0;
+--go:#38e2a0;--blue:#5ea8ff;--red:#f04b5f;--yel:#ffcf4a;--org:#ff7a59;--vio:#a77bff;--teal:#2fd6c4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);overflow:hidden;
+font-family:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+#app{position:fixed;top:0;left:0;width:1160px;height:500px;transform-origin:0 0;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:8px}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:12px}
+button{font:inherit;color:#fff;border:0;cursor:pointer}
+button:active{filter:brightness(1.2);transform:translateY(2px)}
+button:disabled{opacity:.35;pointer-events:none}
+/* header */
+#top{display:flex;align-items:center;gap:4px;padding:6px 8px;min-width:0}
+#logo{width:38px;height:38px;margin-right:4px;border-radius:50%;object-fit:cover}
+#top h1{margin:0;font-size:15px;white-space:nowrap;letter-spacing:.3px;line-height:1.05}
+#top small{display:block;letter-spacing:.6px;margin-top:2px;font-size:11.5px;color:var(--dim)}
+.sp{flex:1}
+.chip{background:var(--p2);border:1px solid var(--ln);border-radius:20px;padding:5px 7px;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.chip b{color:var(--go)}
+button.chip{color:var(--tx)} button.chip b{color:var(--yel)}
+#usbDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px}
+#state{background:var(--blue);border-radius:20px;padding:6px 14px;font-weight:700;font-size:17px;color:#fff}
+#state.run{background:var(--go);color:#06281d}#state.fault{background:var(--red)}
+/* middle */
+#mid{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;min-height:0}
+#mimicWrap{display:grid;grid-template-rows:1fr auto;gap:6px;padding:8px;min-height:0}
+#mimic{width:100%;height:100%;min-height:0}
+#tools{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tool{background:var(--p2);border-radius:9px;padding:5px 9px;border-left:4px solid var(--c);font-size:13px;color:var(--dim);transition:.2s}
+.tool b{display:block;font-size:19px;color:var(--tx)}
+.tool.hot{background:#6a3326;border-left-color:#ff7a59}
+.tool.on{background:var(--c)}.tool.on,.tool.on b{color:#101826}
+#info{padding:8px 12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.lbl{font-size:14px;color:var(--dim)}
+#step{font-size:32px;font-weight:700;color:var(--blue);margin:0 0 4px}
+#bar{height:5px;background:var(--p2);border-radius:3px;margin-bottom:7px}#bar i{display:block;height:100%;width:0;background:var(--go);border-radius:3px}
+#steps{list-style:none;margin:0 0 6px;padding:0;font-size:17px;font-weight:600;color:#c4d0e0;flex:1.25;min-height:0;display:grid;grid-template-rows:repeat(6,1fr);grid-auto-flow:column;gap:0 8px;align-items:center}
+#steps li{display:flex;align-items:center;gap:7px;line-height:1.35}
+#steps li:before{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid #4a5f7e}
+#steps li.cur{color:var(--org);font-weight:700}#steps li.cur:before{background:var(--org);border-color:var(--org)}
+#steps li.done:before{background:var(--go);border-color:var(--go)}
+#outs{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:5px;font-size:14.5px;font-weight:600;flex:1.1;min-height:0}
+#outs span{display:flex;align-items:center;justify-content:center;background:var(--p2);border-radius:7px;padding:2px;text-align:center;color:var(--dim)}
+#outs span.on{background:var(--go);color:#06281d;font-weight:700}
+#msg{margin-top:6px;background:#6a1f2b;border-radius:6px;padding:5px 9px;font-size:13px;display:none}
+/* bottom buttons */
+#btns{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1.15fr;gap:8px;height:74px}
+#btns button{border-radius:14px;font-weight:700;font-size:22px;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+#bStart{background:var(--go);color:#06281d}#bStop{background:var(--blue)}
+#bEstop{background:var(--red);border:4px solid var(--yel);border-radius:40px!important}
+#bSet{background:#16253a;font-size:16px!important}#bOff{background:#6b7585;color:#1b2431;font-size:16px!important}
+/* digit pickers */
+.grps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:6px}
+.grp{background:#16253a;border-radius:12px;padding:8px 10px;text-align:center}
+.grp .t{font-size:13px;color:var(--dim);margin-bottom:4px;max-width:190px;line-height:1.15;min-height:30px;display:flex;align-items:center;justify-content:center}
+.dg{display:inline-flex;flex-direction:column;align-items:center;margin:0 2px}
+.dg button{width:44px;height:30px;background:#2a4060;border-radius:8px;font-size:16px;padding:0;touch-action:manipulation}
+.dg .d{font-size:38px;font-weight:700;line-height:50px;background:#0b1522;border-radius:8px;width:44px;margin:3px 0;color:var(--tx)}
+/* modal */
+#ov{position:fixed;inset:0;background:rgba(3,8,15,.75);display:none;align-items:center;justify-content:center;z-index:9}
+#modal{background:#1b2b42;border-radius:16px;padding:16px 20px;width:min(440px,90%);max-height:94%;overflow:auto}
+#modal h3{margin:0 0 6px;font-size:20px}#modal p{margin:0 0 10px;font-size:13px;color:var(--dim)}
+.row{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:14px}
+.row label{flex:1}.row input{width:70px;text-align:center;background:#0b1522;color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:6px 0;font-weight:700;font-size:18px;font-family:inherit}
+.sq{width:40px;height:34px;border-radius:8px;background:#2a4060;font-size:20px}
+.pre{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.pre button{background:#2a4060;border-radius:8px;padding:6px 2px;font-size:13px;line-height:1.2}.pre button.sel{background:var(--blue)}
+.acts{display:flex;gap:8px;margin-top:8px}.acts button{flex:1;border-radius:10px;padding:10px;font-weight:700;font-size:16px;background:#8a96a8;color:#101826}
+.acts .pri{background:var(--red);color:#fff}.acts .ok{background:var(--go);color:#06281d}
+
+/* ---------- HMI integration/layout correction ---------- */
+#app{grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+#mid{min-height:0;min-width:0}
+#mimicWrap{min-height:0;min-width:0;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#mimic{display:block;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
+#tools{min-width:0;grid-template-columns:repeat(5,minmax(0,1fr))}
+.tool{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:5px 6px}
+#info{position:relative;min-height:0;min-width:0;overflow:hidden;padding:8px 12px 44px}
+#step{height:38px;min-height:38px;line-height:38px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar{flex:0 0 5px;min-height:5px}
+#steps{min-height:0;overflow:hidden;grid-template-rows:repeat(6,minmax(0,1fr));grid-auto-columns:minmax(0,1fr)}
+#steps li{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.15}
+#steps li:before{flex:0 0 14px}
+#outs{min-height:0;overflow:hidden;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+#outs span{min-width:0;min-height:0;overflow:hidden;overflow-wrap:anywhere;line-height:1.1}
+#msg{position:absolute;left:12px;right:12px;bottom:8px;height:30px;min-height:30px;max-height:30px;margin:0;padding:5px 9px;line-height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;z-index:2}
+#btns{min-width:0;grid-template-columns:1.6fr 1fr 1fr 1fr 1.15fr}
+#btns button{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* big, highlighted MODE button */
+#modeChip{font-size:17px;padding:8px 14px;border:2px solid var(--yel);color:#fff}
+#modeChip b{font-size:17px}
+/* v14: keep the whole header (and the RUNNING / FAULT badge) inside the screen */
+#top{gap:3px}
+#top>*{flex-shrink:0}
+#top .sp{flex:1 1 0;min-width:0}
+#top h1{font-size:13.5px;letter-spacing:.1px}
+#top small{font-size:10.5px}
+#top .chip{padding:4px 6px;font-size:11.5px}
+#modeChip{font-size:15px!important;padding:6px 10px!important}
+#modeChip b{font-size:15px!important}
+#state{font-size:15px;padding:5px 10px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top" class="card">
+  <img id="logo" src="logo.png" alt="" onerror="this.style.display='none'">
+  <div><h1>GEAR ELECTROMECHANICAL ENGINEERING<small>Thermoforming machine control  ·  v14</small></h1></div>
+  <div class="sp"></div>
+  <button class="chip" id="modeChip" type="button">MODE <b id="modeTxt">SELECT</b></button>
+  <span class="chip" id="usbChip" style="cursor:pointer"><i id="usbDot"></i><span id="usbTxt">USB</span></span>
+  <span class="chip" id="tempChip"><span id="tempSim">Heater <b>-</b></span><span id="tempLive" style="display:none">Heater <b id="tempLiveV">-</b></span></span>
+  <span class="chip">Vacuum <b id="vacT">10</b> s · Cooling <b id="fanT">30</b> s</span>
+  <button class="chip" id="pcsChip">Pieces/cycle <b id="pcsChipV">6</b></button>
+  <span class="chip">Cycles <b id="cyc">0</b></span>
+  <span class="chip">Total <b id="tot">0</b></span>
+  <div id="state">READY</div>
+ </div>
+
+ <div id="mid">
+  <div class="card" id="mimicWrap">
+   <svg id="mimic" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid meet">
+    <defs>
+     <linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb0c8"/><stop offset="1" stop-color="#2a3a52"/></linearGradient>
+     <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a4d" stop-opacity=".6"/><stop offset="1" stop-color="#ff6a4d" stop-opacity="0"/></linearGradient>
+    </defs>
+        <g id="cycBox" style="cursor:pointer"><text id="cycLbl" x="430" y="20" fill="#8497b0" font-size="12" text-anchor="middle">CYCLE</text><text id="cycBig" x="430" y="52" fill="#38e2a0" font-size="36" font-weight="700" text-anchor="middle">0</text></g>
+    <g id="last" style="display:none"><text id="lastT" x="52" y="30" fill="#aebcd0" font-size="10">LAST PART</text>
+     <path d="M52 40 L136 40 L128 52 L116 62 L106 54 L96 62 L86 54 L76 62 L62 52Z" fill="none" stroke="#5ea8ff" stroke-width="3" stroke-linejoin="round"/></g>
+    <rect x="30" y="58" width="14" height="180" fill="#1b2a42"/><rect x="556" y="58" width="14" height="180" fill="#1b2a42"/>
+    <g id="mold" style="transition:transform 1s;transform:translateY(0)"><path d="M190 235 L190 170 L235 170 L255 192 L275 180 L295 198 L315 180 L335 192 L355 170 L410 170 L410 235Z" fill="url(#gm)"/></g>
+    <rect x="410" y="205" width="62" height="8" fill="#22344f"/><rect id="vbox" x="470" y="178" width="62" height="60" rx="10" fill="#16253a" stroke="#22344f" stroke-width="2"/>
+    <rect x="22" y="235" width="556" height="55" rx="8" fill="#1b2a42"/>
+    <text x="300" y="267" fill="#aebcd0" font-size="13" text-anchor="middle">MOLD</text><text x="500" y="267" fill="#aebcd0" font-size="13" text-anchor="middle">VACUUM</text>
+    <rect id="cb1" x="66" y="79" width="34" height="14" rx="4" fill="#fff"/><rect id="cb2" x="500" y="79" width="34" height="14" rx="4" fill="#fff"/>
+    <path id="sheet" d="M37 95 L563 95" stroke="#5ea8ff" stroke-width="6" fill="none" stroke-linejoin="round" style="transition:d .8s,stroke .8s"/>
+    <circle cx="37" cy="95" r="15" fill="#16253a" stroke="#fff" stroke-width="3"/><text id="c1" x="37" y="102" text-anchor="middle" fill="#fff" font-size="20">⊕</text>
+    <circle cx="563" cy="95" r="15" fill="#16253a" stroke="#fff" stroke-width="3"/><text id="c2" x="563" y="102" text-anchor="middle" fill="#fff" font-size="20">⊕</text>
+    <g id="heater" style="transition:transform 1s;transform:translateX(0)">
+     <rect id="hglow" x="0" y="0" width="0" height="0" fill="url(#gh)"/>
+     <rect id="hbox" x="495" y="58" width="105" height="24" rx="6" fill="#8497b0" style="transition:fill .6s"/>
+     <path d="M507 70 L593 70" stroke="#2b3b55" stroke-width="3" stroke-dasharray="12 7"/>
+     <rect id="hg2" x="495" y="82" width="105" height="40" fill="url(#gh)" style="opacity:0;transition:opacity .6s"/>
+    </g>
+   </svg>
+   <div id="tools">
+    <div class="tool" id="t-clamp" style="--c:#5ea8ff">Clamp<b>OPEN</b></div>
+    <div class="tool" id="t-heater" style="--c:#ff7a59">Heater<b>OUT</b></div>
+    <div class="tool" id="t-mold" style="--c:#a77bff">Mold<b>DOWN</b></div>
+    <div class="tool" id="t-vac" style="--c:#2fd6c4">Vacuum<b>OFF</b></div>
+    <div class="tool" id="t-motor" style="--c:#38e2a0">Motor<b>OFF</b></div>
+   </div>
+  </div>
+  <div class="card" id="info">
+   <div class="lbl">CURRENT STEP</div>
+   <div id="step">No USB link</div><div id="bar"><i></i></div>
+   <ul id="steps"></ul>
+   <div class="lbl">OUTPUTS</div><div id="outs"></div>
+   <div id="msg"></div>
+  </div>
+ </div>
+
+ <div id="btns">
+  <button id="bStart">START CYCLE</button><button id="bStop">STOP</button>
+  <button id="bEstop">E-STOP</button><button id="bSet">SETTINGS</button><button id="bOff">SHUT DOWN HMI</button>
+ </div>
+ <div id="ov"><div id="modal"></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+/* ---------- saved data ---------- */
+let S={cycles:0,total:0,pcs:6,temp:180,vac:10,fan:30,target:0,runCycles:0,timeSource:'HMI',mode:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem('hmi')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('hmi',JSON.stringify(S))}catch(e){}
+ $('cyc').textContent=S.cycles;if(window.lastPart)lastPart();$('tot').textContent=S.target?S.total+' / '+S.target:S.total;$('pcsChipV').textContent=S.pcs;
+$('vacT').textContent=S.vac;$('fanT').textContent=S.fan}
+
+/* ---------- operating mode ---------- */
+delete S.mode; /* v10: operator confirms mode at every start-up */
+let selectedMode='';let modeSynced=false;
+let controllerMayRun=false;
+function modeName(){return selectedMode==='DRYRUN'?'DRY RUN':selectedMode==='PRODUCTION'?'PRODUCTION':'SELECT'}
+function updateModeChip(){
+ $('modeTxt').textContent=modeName();
+ $('modeChip').disabled=running||controllerMayRun;
+}
+function modeDialog(){
+ if(running||controllerMayRun)return;
+ open(`<h3>Select operating mode</h3>
+ <p>Choose the mode before starting. Mode cannot be changed while the controller is running.</p>
+ <div class="acts"><button id="mdry" class="ok">DRY RUN</button><button id="mprod" class="pri">PRODUCTION</button></div>
+ <div class="acts"><button id="mcancel">Cancel</button></div>`,520);
+ $('mdry').onclick=()=>selectMode('DRYRUN');
+ $('mprod').onclick=()=>selectMode('PRODUCTION');
+ $('mcancel').onclick=close;
+}
+function selectMode(mode){
+ if(running||controllerMayRun){close();$('msg').style.display='block';$('msg').style.background='#6a1f2b';$('msg').textContent='Controller is running. Mode not changed.';return}
+ selectedMode=mode;save();
+ if(live&&usb)send('MODE,'+mode);
+ updateModeChip();close();
+ $('msg').style.display='block';$('msg').style.background='#164c3d';
+ $('msg').textContent='Mode selected: '+modeName()+'.';
+}
+
+
+/* ---------- sequence ---------- */
+const OUTS=['MOTOR_RELAY','CLAMP_SOL','CLAMP_OPEN_SOL','HEATER_MOVE_IN','HEATER_MOVE_OUT','MOLD_UP_SOL','MOLD_DOWN_SOL','VACUUM_PUMP','VACUUM_SOL','RELEASE_SOL'];
+const STEPS=[
+ {n:'Material feed', motor:1,                          o:['MOTOR_RELAY']},
+ {n:'Clamp close',   clamp:1,                          o:['CLAMP_SOL']},
+ {n:'Heater in',     clamp:1,heater:1,hot:1,           o:['HEATER_MOVE_IN']},
+ {n:'Heating + soak',clamp:1,heater:1,hot:1,sag:1,     o:[]},
+ {n:'Heater out',    clamp:1,hot:1,sag:1,              o:['HEATER_MOVE_OUT']},
+ {n:'Mold up',       clamp:1,mold:1,warm:1,            o:['MOLD_UP_SOL']},
+ {n:'Vacuum forming',clamp:1,mold:1,vac:1,             o:['VACUUM_PUMP','VACUUM_SOL']},
+ {n:'Cooling',       clamp:1,mold:1,formed:1,          o:[]},
+ {n:'Mold down',     clamp:1,formed:1,                 o:['MOLD_DOWN_SOL']},
+ {n:'Release part',  clamp:1,formed:1,                 o:['RELEASE_SOL']},
+ {n:'Clamp open',    formed:1,                         o:['CLAMP_OPEN_SOL']}
+];
+$('steps').innerHTML=STEPS.map((s,i)=>`<li id="s${i}">${s.n}</li>`).join('');
+$('outs').innerHTML=OUTS.map(o=>`<span id="o_${o}">${o}</span>`).join('');
+let runDone=0,running=false,fault=false,usb=false,idx=0,timer=null,temp=25,tick=null;
+let resumeCheck=false,live=false,autoRun=false,wantStart=false,doneShown=false,holdUntil=0,lastRx=0,rx='',mach={st:15,out:0,tr:0,fault:0};
+
+function paint(s){
+ s=s||{};
+ const T={clamp:['CLOSED','OPEN'],heater:['IN','OUT'],mold:['UP','DOWN'],vac:['ON','OFF'],motor:['ON','OFF']};
+ for(const k in T){const on=!!s[k];$('t-'+k).classList.toggle('on',on);$('t-'+k).querySelector('b').textContent=T[k][on?0:1]}
+ $('t-heater').classList.toggle('hot',!!s.hot);
+ $('heater').style.transform=s.heater?'translateX(-345px)':'translateX(0)';
+ $('hbox').setAttribute('fill',s.hot?'#ff6a4d':'#8497b0');$('hg2').style.opacity=s.hot&&s.heater?1:0;
+ $('mold').style.transform=s.mold?'translateY(-62px)':'translateY(0)';
+ $('c1').textContent=$('c2').textContent=s.clamp?'⊗':'⊕';
+ $('cb1').setAttribute('y',s.clamp?83:79);$('cb2').setAttribute('y',s.clamp?83:79);
+ const formed='M37 95 L185 95 L195 108 L235 108 L255 130 L275 118 L295 136 L315 118 L335 130 L355 108 L395 108 L405 95 L563 95';
+ const sag='M37 95 Q300 140 563 95';
+ $('sheet').setAttribute('d',(s.vac||s.formed)?formed:s.sag?sag:'M37 95 L563 95');
+ $('sheet').setAttribute('stroke',(s.hot||s.warm)?'#ff7a59':'#5ea8ff');
+ $('vbox').setAttribute('fill',s.vac?'#2fd6c4':'#16253a');
+ OUTS.forEach(o=>$('o_'+o).classList.toggle('on',(s.o||[]).includes(o)));
+}
+function cycShow(){
+ const N=S.runCycles,n=running?Math.min(runDone+1,N||1e9):runDone;
+ $('cycBig').textContent=N?(n+' / '+N):String(running?runDone+1:runDone);
+ $('cycLbl').textContent=running?'CYCLE RUNNING':(runDone?'CYCLES DONE':'CYCLE');
+ $('cycBig').setAttribute('fill',running?'#ffcf4a':'#38e2a0');
+}
+function lastPart(){const on=S.cycles>0;$('last').style.display=on?'block':'none';$('lastT').textContent='LAST PART #'+S.cycles}
+function setState(t,c){$('state').textContent=t;$('state').className=c||''}
+function idleText(){$('step').textContent=usb?'Idle':'No USB link';$('step').style.color='var(--blue)'}
+function targetDone(){stop();$('step').textContent='Target reached';$('step').style.color='var(--go)';$('msg').style.display='block';$('msg').style.background='#12604a';$('msg').textContent='Target of '+S.target+' pieces reached. Reset the count or raise the target.';doneShown=true}
+function cyclesDone(){stop();$('step').textContent='Done';$('step').style.color='var(--go)';$('msg').style.display='block';$('msg').style.background='#12604a';$('msg').textContent=runDone+' cycle(s) finished.';doneShown=true}
+function start(){
+ if(fault||running||controllerMayRun)return;
+ if(!selectedMode){modeDialog();return}
+ if(!usb||!live){
+  $('msg').style.display='block';$('msg').style.background='#6a1f2b';
+  $('msg').textContent='Connect to the Arduino Mega and wait for live controller data before START.';
+  return
+ }
+ if(selectedMode==='PRODUCTION'&&S.target&&S.total>=S.target){targetDone();return}
+ runDone=0;doneShown=false;$('msg').style.display='none';
+ // Controller, not the HMI, runs both DRY RUN and PRODUCTION sequences.
+ // Send mode/config first; START is sent after the next controller idle status.
+ send('MODE,'+selectedMode);sendCfg();
+ controllerMayRun=true;running=true;autoRun=true;wantStart=true;
+ setState('RUNNING','run');cycShow();$('bStart').disabled=true;$('bSet').disabled=true;updateModeChip();
+}
+function stop(){
+ autoRun=false;wantStart=false;doneShown=false;running=false;controllerMayRun=false;
+ clearTimeout(timer);clearInterval(tick);paint({});STEPS.forEach((_,i)=>$('s'+i).className='');
+ $('bar').firstChild.style.width='0';$('bStart').disabled=false;$('bSet').disabled=false;
+ fault=false;$('msg').style.display='none';
+ setState('READY');idleText();cycShow();updateModeChip()
+}
+function estop(){
+ autoRun=false;wantStart=false;running=false;controllerMayRun=false;clearTimeout(timer);clearInterval(tick);paint({});fault=true;const sent=usb&&live;send('ESTOP');
+ $('step').textContent=sent?'Fault':'E-STOP NOT SENT';$('step').style.color='var(--red)';setState('FAULT','fault');
+ $('msg').style.display='block';$('msg').style.background='#6a1f2b';
+ $('msg').textContent=sent?'FAULT: emergency stop. Press STOP to reset.':'NO USB LINK: E-STOP was NOT sent. Use the physical E-STOP now.';
+ $('bStart').disabled=true;$('bSet').disabled=true;updateModeChip()
+}
+$('bStart').onclick=start;$('bStop').onclick=()=>{send('STOP');holdUntil=Date.now()+600;stop();$('bStart').disabled=false};$('bEstop').onclick=estop;
+$('modeChip').onclick=modeDialog;
+
+/* ---------- modals ---------- */
+function open(html,w){$('modal').style.width='min('+(w||440)+'px,94%)';$('modal').innerHTML=html;$('ov').style.display='flex'}
+function close(){$('ov').style.display='none'}
+function dpHTML(id,label,val,n,max,min){return `<div class="grp"><div class="t">${label}</div><div class="dp" data-id="${id}" data-n="${n}" data-max="${max}" data-min="${min||0}" data-v="${val}"></div></div>`}
+function dpInit(onChange){
+ document.querySelectorAll('.dp').forEach(el=>{
+  const n=+el.dataset.n,max=+el.dataset.max,min=+el.dataset.min;
+  const draw=()=>{el.innerHTML=[...String(el.dataset.v).padStart(n,'0')].map((c,i)=>`<div class="dg"><button data-i="${i}" data-d="1">▲</button><div class="d" data-i="${i}" data-d="1">${c}</div><button data-i="${i}" data-d="-1">▼</button></div>`).join('')};
+  el.onclick=e=>{const t=e.target.closest('[data-d]');if(!t)return;
+   const g=String(el.dataset.v).padStart(n,'0').split('').map(Number);g[+t.dataset.i]=(g[+t.dataset.i]+(+t.dataset.d)+10)%10;
+   let v=parseInt(g.join(''),10);v=Math.min(max,Math.max(min,v));el.dataset.v=v;draw();if(onChange)onChange(el.dataset.id,v)};
+  draw()})}
+function dpVal(id){return +document.querySelector('.dp[data-id="'+id+'"]').dataset.v}
+function pcsDialog(){
+ open(`<h3>Production</h3>
+ <div class="grps">${dpHTML('pcs','Pieces per cycle',S.pcs,3,999,1)}${dpHTML('rc','Cycles to run (0 = no limit)',S.runCycles,4,9999)}${dpHTML('tg','Target pieces (0 = no limit, max 5000)',S.target,4,5000)}</div>
+ <div class="row"><label>Cycles <b>${S.cycles}</b> · Total <b>${S.total}</b></label></div>
+ <div class="acts"><button class="pri" id="rs">Reset count</button><button class="ok" id="ok">Done</button></div>`,860);
+ dpInit();
+ $('rs').onclick=()=>{if(confirm('Reset production count?')){S.cycles=0;S.total=0;save();if(live)send('COUNTRESET');$('msg').style.display='none';idleText();close()}};
+ $('ok').onclick=()=>{S.pcs=dpVal('pcs');S.runCycles=dpVal('rc');S.target=dpVal('tg');save();cycShow();if(live)sendCfg();close()};
+}
+$('pcsChip').onclick=pcsDialog;$('cycBox').onclick=()=>{if(!running&&!controllerMayRun)pcsDialog()};
+$('bSet').onclick=()=>{if(running||controllerMayRun)return;open(`<h3>Settings</h3>
+ <div class="grps">${dpHTML('vac','Forming / vacuum time (s)',S.vac,3,999,1)}${dpHTML('fan','Cooling time (s)',S.fan,3,999,1)}${dpHTML('rc','Cycles to run (0 = no limit)',S.runCycles,4,9999)}${dpHTML('tg','Target pieces (0 = no limit, max 5000)',S.target,4,5000)}</div>
+ <div class="row"><label>Forming time source</label><button id="timeSourceBtn">${S.timeSource==='POT'?'Potentiometer (A1)':'HMI setting'}</button></div>
+ <div class="acts"><button id="c">Cancel</button><button class="ok" id="s">Save</button></div>`,1040);
+ dpInit();$('c').onclick=close;
+ $('timeSourceBtn').onclick=()=>{S.timeSource=S.timeSource==='POT'?'HMI':'POT';$('timeSourceBtn').textContent=S.timeSource==='POT'?'Potentiometer (A1)':'HMI setting'};
+ $('s').onclick=()=>{S.vac=dpVal('vac');S.fan=dpVal('fan');S.runCycles=dpVal('rc');S.target=dpVal('tg');save();cycShow();if(live)sendCfg();close()}};
+$('bOff').onclick=()=>{open(`<h3>Shut down the HMI?</h3><p>HMI shutdown does not replace the machine's physical E-STOP. Stop the machine safely before closing.</p>
+ <div class="acts"><button id="c">Cancel</button><button class="pri" id="y">Shut down</button></div>`);
+ $('c').onclick=close;$('y').onclick=()=>{send('SHUTDOWN_CONFIRM');if(navigator.app&&navigator.app.exitApp)navigator.app.exitApp();close()}};
+
+/* ---------- USB <-> Arduino Mega ----------
+   HMI -> Mega : MODE,DRYRUN | MODE,PRODUCTION | START | STOP | ESTOP | CFG,<forming s>,<cooling s>,<target pieces>,<pieces/cycle> | COUNTRESET
+                 | POTMODE | HMIMODE | STATUS | SHUTDOWN_CONFIRM
+   Heater temperature is set on the external temperature controller; the Mega only
+   reports its READY signal (S line, field 3).
+   Mega -> HMI : P,<cycles>,<target>,<pieces/cycle>,<total pieces>,<forming s>,<cooling s>
+                 S,<state>,<outputMask>,<heaterReady>,<faultCode> (every 200 ms)
+                 E,CYCLE | E,TARGET
+   The Mega runs both DRY RUN and PRODUCTION sequences. This HMI does not drive outputs. */
+const ST2STEP={1:0,2:1,3:2,4:3,5:4,6:5,7:6,8:7,9:8,10:9,11:10,12:10};
+const BITS=['CLAMP_SOL','HEATER_MOVE_IN','HEATER_MOVE_OUT','MOLD_DOWN_SOL','MOLD_UP_SOL','VACUUM_PUMP','VACUUM_SOL','RELEASE_SOL',null,'MOTOR_RELAY','CLAMP_OPEN_SOL'];
+
+/* ---- find the USB serial plugin object, whatever its global name is ---- */
+let _plugNote=false;
+function pluginIds(){try{return Object.keys(cordova.require('cordova/plugin_list').metadata||{}).join(', ')}catch(e){return 'unknown'}}
+let _lastScan=0;
+function ensureSerial(){
+ if(window.serial)return;
+ if(window.usbSerialPort){window.serial=window.usbSerialPort;return}
+ if(Date.now()-_lastScan<5000)return;_lastScan=Date.now();
+ try{
+  for(const k of Object.getOwnPropertyNames(window)){
+   let o;try{o=window[k]}catch(e){continue}
+   if(o&&typeof o==='object'&&typeof o.requestPermission==='function'&&typeof o.open==='function'&&typeof o.write==='function'){
+    window.serial=o;dlog('USB plugin found as window.'+k);return}
+  }
+ }catch(e){}
+ if(!_plugNote&&window.cordova){_plugNote=true;dlog('No serial object. Plugins: '+pluginIds())}
+}
+
+function send(cmd){try{ensureSerial();if(usb&&window.serial)serial.write(cmd+'\n')}catch(e){}}
+function sendCfg(){send(S.timeSource==='POT'?'POTMODE':'HMIMODE');send('CFG,'+S.vac+','+S.fan+','+S.target+','+S.pcs)}
+let rxBytes=0,lastLine='';
+function onData(buf){
+ let t='';
+ if(typeof buf==='string')t=buf;
+ else{try{t=new TextDecoder().decode(new Uint8Array(buf))}catch(e){t=String.fromCharCode.apply(null,new Uint8Array(buf))}}
+ rxBytes+=t.length;
+ rx+=t;let i;
+ while((i=rx.indexOf('\n'))>=0){const l=rx.slice(0,i).trim();rx=rx.slice(i+1);if(l)gotLine(l)}
+ if(rx.length>200)rx='';
+}
+function gotLine(l){
+ lastLine=l;
+ const p=l.split(',');
+ if(p[0]==='P'&&p.length>=7){
+  lastRx=Date.now();
+  const cy=Math.max(0,+p[1]||0),tg=Math.max(0,+p[2]||0),pc=Math.max(1,+p[3]||S.pcs);
+  const total=Math.max(0,+p[4]||0),vac=Math.max(1,+p[5]||S.vac),fan=Math.max(1,+p[6]||S.fan);
+  if(S.cycles!==cy||S.target!==tg||S.pcs!==pc||S.total!==total||S.vac!==vac||S.fan!==fan){
+   S.cycles=cy;S.target=tg;S.pcs=pc;S.total=total;S.vac=vac;S.fan=fan;save();cycShow();
+  }
+ }
+ else if(p[0]==='S'&&p.length>=5){lastRx=Date.now();mach={st:+p[1],out:+p[2],tr:+p[3],fault:+p[4]};applyLive()}
+ else if(p[0]==='E'&&p[1]==='BOOT'){lastRx=Date.now();modeSynced=false}
+ else if(p[0]==='E'&&p[1]==='FAULT'&&p.length>=3){mach.fault=+p[2];lastRx=Date.now()}
+ else if(p[0]==='E'&&p[1]==='TARGET'){
+  autoRun=false;wantStart=false;running=false;controllerMayRun=false;targetDone();lastRx=Date.now();
+ }
+ else if(p[0]==='E'&&p[1]==='COUNTRESET'){S.cycles=0;S.total=0;save();cycShow();lastRx=Date.now()}
+ else if(p[0]==='E'&&p[1]==='CYCLE'){
+  runDone++;
+  if(selectedMode==='PRODUCTION'&&S.target&&S.total>=S.target){targetDone();return}
+  if(S.runCycles&&runDone>=S.runCycles){cyclesDone();return}
+  if(autoRun)wantStart=true;
+  cycShow();
+ }
+}
+function applyLive(){
+ if(Date.now()<holdUntil)return;
+ live=true;
+ if(!modeSynced&&selectedMode&&!running){send('MODE,'+selectedMode);modeSynced=true}
+ $('tempSim').style.display='none';$('tempLive').style.display='';
+ $('tempLiveV').textContent=mach.tr?'READY':'WARMING';$('tempLiveV').style.color=mach.tr?'var(--go)':'#ff7a59';
+ $('usbDot').style.background='var(--go)';
+ const st=mach.st,o=[];BITS.forEach((n,i)=>{if(n&&((mach.out>>i)&1))o.push(n)});
+ const idle=(st===0||st===15),flt=(st===16||st===17);
+ const clearSteps=()=>{STEPS.forEach((_,i)=>$('s'+i).className='');$('bar').firstChild.style.width='0'};
+ if(flt){
+  running=false;autoRun=false;wantStart=false;controllerMayRun=false;fault=true;doneShown=false;
+  paint({o});clearSteps();
+  $('step').textContent=st===17?'Power recovery':'Fault';$('step').style.color='var(--red)';setState('FAULT','fault');
+  $('msg').style.display='block';$('msg').style.background='#6a1f2b';
+  const faultNames={1:'E-STOP active',2:'Clamp did not close (30 s)',3:'Heater did not move IN',4:'Heating timeout',5:'Heater did not move OUT',6:'Mold did not move UP',7:'Mold UP limit lost',8:'Mold did not move DOWN',9:'Material feed did not reach its limit (15 s)',10:'Power interruption recovery',11:'HMI E-STOP',15:'Clamp did not open (30 s)'};
+  $('msg').textContent=st===17?'POWER RECOVERY: machine was stopped mid-cycle. Press STOP to reset.':(faultNames[mach.fault]||('Controller fault '+mach.fault))+'. Press STOP to reset.';
+  $('bStart').disabled=true;$('bSet').disabled=true;updateModeChip();return}
+ if(fault){fault=false;if(!doneShown)$('msg').style.display='none'}
+ if(idle){
+  if(resumeCheck){
+   resumeCheck=false;
+   if(!wantStart){ // reconnected and controller is idle with no pending cycle: hand control back
+    autoRun=false;doneShown=true;
+    $('msg').style.display='block';$('msg').style.background='#164c3d';
+    $('msg').textContent='USB reconnected. Controller is idle. Press START to continue.';
+   }
+  }
+  if(wantStart&&st===15){wantStart=false;send('START')}
+  if(!autoRun){
+   running=false;controllerMayRun=false;paint({o});clearSteps();
+   if(!doneShown){$('step').textContent=st===0?'Waiting for home':'Idle';$('step').style.color='var(--blue)'}
+   setState('READY');$('bStart').disabled=false;$('bSet').disabled=false;
+   updateModeChip();
+  }else{$('step').textContent=st===0?'Waiting for home':'Next cycle';$('step').style.color='var(--blue)'}
+  cycShow();return}
+ running=true;controllerMayRun=true;const k=ST2STEP[st],s=STEPS[k];
+ $('step').textContent=s?s.n:'Controller step '+st;$('step').style.color='var(--org)';
+ STEPS.forEach((_,i)=>$('s'+i).className=i<k?'done':i===k?'cur':'');
+ $('bar').firstChild.style.width=((k+1)/STEPS.length*100)+'%';
+ if(s)paint(Object.assign({},s,{o}));else paint({o});
+ setState('RUNNING','run');
+ $('bStart').disabled=true;$('bSet').disabled=true;cycShow();updateModeChip();
+}
+setInterval(()=>{
+ if(live&&Date.now()-lastRx>2500){
+  live=false;modeSynced=false;
+  // Do not assume the machine stopped when USB is lost. Keep controls locked;
+  // controller continues its own sequence. Reconnect/status resolves actual state.
+  $('tempSim').style.display='';$('tempLive').style.display='none';$('usbDot').style.background='var(--red)';
+  if(controllerMayRun||running){
+   running=true;controllerMayRun=true;autoRun=true;resumeCheck=true;
+   setState('LINK LOST','fault');$('step').textContent='Controller running / status unknown';$('step').style.color='var(--yel)';
+   $('msg').style.display='block';$('msg').style.background='#6a1f2b';$('msg').textContent='USB link lost. Arduino continues its sequence autonomously. Do not change mode; use the physical STOP/E-STOP if needed.';
+   $('bStart').disabled=true;$('bSet').disabled=true;
+  }else{
+   running=false;autoRun=false;wantStart=false;
+   paint({});STEPS.forEach((_,i)=>$('s'+i).className='');$('bar').firstChild.style.width='0';
+   setState('READY');idleText();$('bStart').disabled=false;$('bSet').disabled=false;
+   $('msg').style.display='block';$('msg').style.background='#6a1f2b';$('msg').textContent='USB link lost. Reconnect to the Arduino controller.';
+  }
+  updateModeChip();cycShow();
+ }},500);
+
+/* ---- USB connection (v14): persistent step log, limited auto-tries, manual driver buttons ---- */
+let prevLog=[];try{prevLog=JSON.parse(localStorage.getItem('usbLog')||'[]')}catch(e){}
+let dl=[];
+let connecting=false,lastErr='',usbSince=0,connTimer=null,firstData=false,autoTries=0;const T0=Date.now();
+function dlog(t){
+ dl.push(new Date().toLocaleTimeString()+'  '+t);
+ if(dl.length>14)dl.shift();
+ try{localStorage.setItem('usbLog',JSON.stringify(dl))}catch(e){}
+}
+dlog('--- app start v14 ---');
+/* did the previous run die in the middle of a USB step? */
+const crashed=prevLog.length>0&&/STEP [1-5]\b/.test(prevLog[prevLog.length-1]);
+const _onData=onData;
+onData=function(b){if(!firstData){firstData=true;autoTries=0;dlog('STEP 7 data received')}_onData(b)};
+
+function usbFail(t){
+ connecting=false;clearTimeout(connTimer);$('usbTxt').textContent='USB retry';dlog('FAIL: '+t);
+ if(!running){$('msg').style.display='block';$('msg').style.background='#6a1f2b';
+  $('msg').textContent='USB not connected: '+t+'. Tap the USB button.'}
+}
+/* Some plugins take (opts, ok, err), others only (ok, err) */
+function reqPerm(opts,ok,err){
+ try{
+  if(serial.requestPermission.length>=3)serial.requestPermission(opts,ok,err);
+  else serial.requestPermission(ok,err);
+ }catch(e){err(e)}
+}
+function usbConnect(drv){
+ ensureSerial();
+ if(usb||connecting)return;
+ if(!window.serial){dlog('USB plugin not loaded yet');return}
+ connecting=true;lastErr='';$('usbTxt').textContent='USB connecting';
+ clearTimeout(connTimer);
+ connTimer=setTimeout(()=>{if(connecting)usbFail(String(lastErr||'no answer from the USB plugin'))},15000);
+ const opts=(typeof drv==='string'&&drv)?{driver:drv}:{};
+ dlog('STEP 1 requestPermission '+(opts.driver||'default'));
+ try{
+  reqPerm(opts,()=>{
+   dlog('STEP 2 permission ok');
+   dlog('STEP 3 open 9600');
+   serial.open({baudRate:9600,dtr:true,rts:true},()=>{
+    connecting=false;clearTimeout(connTimer);usb=true;usbSince=Date.now();
+    dlog('STEP 4 port open');
+    $('usbTxt').textContent='USB';$('usbDot').style.background='var(--go)';
+    if(!doneShown&&!fault&&!running)$('msg').style.display='none';
+    dlog('STEP 5 register read');
+    try{
+     if(serial.registerReadCallback)serial.registerReadCallback(onData,e=>dlog('read cb error '+e));
+     else if(serial.readListener)serial.readListener(onData,e=>dlog('read cb error '+e));
+     else dlog('no read API in plugin');
+    }catch(e){dlog('read register: '+e)}
+    dlog('STEP 6 read registered');
+    send('STATUS');
+    if(!running&&!fault)idleText();
+   },e=>{lastErr=e;usbFail('open error: '+e)});
+  },e=>{lastErr=e;usbFail('permission error: '+e)});
+ }catch(e){lastErr=e;usbFail('exception: '+e)}
+}
+function usbDiag(){
+ ensureSerial();
+ const age=lastRx?Math.round((Date.now()-lastRx)/1000)+' s ago':'never';
+ const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ open(`<h3>USB status</h3>
+ <div style="font-size:15px;line-height:1.5">App v14 · Plugin loaded: <b>${window.serial?'yes':'NO'}</b> · Port open: <b>${usb?'yes':'no'}</b> · Data: <b>${live?'yes':'no'}</b> (${age})<br>Bytes received: <b>${rxBytes}</b> · Last line: <b>${esc(lastLine||'-')}</b><br>Last error: <b>${esc(lastErr||'-')}</b></div>
+ <div style="font:11px monospace;background:#0b1522;border-radius:8px;padding:6px;margin-top:6px;white-space:pre-wrap;max-height:90px;overflow:auto">PREVIOUS RUN:\n${esc(prevLog.slice(-8).join('\n')||'-')}</div>
+ <div style="font:11px monospace;background:#0b1522;border-radius:8px;padding:6px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:auto">THIS RUN:\n${esc(dl.slice(-5).join('\n')||'-')}</div>
+ <div class="acts"><button id="c">Close</button><button class="ok" id="rc2">Connect</button></div>
+ <div class="acts"><button id="rc3">CH340</button><button id="rc4">CDC (16U2)</button></div>`,720);
+ const go=d=>()=>{usb=false;connecting=false;clearTimeout(connTimer);close();usbConnect(d)};
+ $('c').onclick=close;$('rc2').onclick=go();$('rc3').onclick=go('Ch34xSerialDriver');$('rc4').onclick=go('CdcAcmSerialDriver');
+}
+$('usbChip').onclick=usbDiag;
+document.addEventListener('deviceready',()=>{
+ dlog('deviceready');
+ if(crashed){
+  const last=prevLog[prevLog.length-1].replace(/^.*?(STEP)/,'$1');
+  $('msg').style.display='block';$('msg').style.background='#6a1f2b';
+  $('msg').textContent='Last run closed at '+last+'. Auto-connect off. Tap USB.';
+ }else setTimeout(usbConnect,1500);
+},false);
+setInterval(()=>{
+ if(usb&&!live&&Date.now()-usbSince>8000){usb=false;firstData=false;dlog('no data from the Mega');try{serial.close(()=>{},()=>{})}catch(e){}}
+ ensureSerial();
+ if(!crashed&&!usb&&!connecting&&window.serial&&autoTries<3&&Date.now()-T0>8000){autoTries++;usbConnect()}
+},10000);
+
+/* fit the whole screen: fixed 1160px design width, scaled to the window, rotated if upright */
+function fit(){
+ const W=innerWidth,H=innerHeight,port=H>W,vw=port?H:W,vh=port?W:H,k=vw/1160,a=$('app');
+ a.style.width='1160px';a.style.height=(vh/k)+'px';
+ a.style.transform=port?'translateX('+W+'px) rotate(90deg) scale('+k+')':'scale('+k+')';
+}
+addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
+fit();setTimeout(fit,300);
+save();idleText();cycShow();updateModeChip();
+setTimeout(()=>{if(!selectedMode)modeDialog()},500);
+</script>
+</body>
+</html>
