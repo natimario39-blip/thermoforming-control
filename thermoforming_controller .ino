@@ -480,8 +480,10 @@ bool idleState() {
   return state == ST_HOME || state == ST_READY;
 }
 
-void setMode(Mode m) {
-  machineMode = m;
+// The parameter is a byte (not Mode): the Arduino tools copy function headers
+// to the top of the file, before 'Mode' exists, and a Mode parameter breaks that.
+void setMode(byte m) {
+  machineMode = (m == MODE_DRYRUN) ? MODE_DRYRUN : MODE_PRODUCTION;
   modeChosen = true;
   if (state == ST_HOME) enterState(ST_HOME);   // restart homing in the new mode
   Serial.println(m == MODE_DRYRUN ? "E,MODE,DRYRUN" : "E,MODE,PRODUCTION");
