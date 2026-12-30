@@ -112,7 +112,7 @@ button.chip{color:var(--tx)} button.chip b{color:var(--yel)}
 <div id="app">
  <div id="top" class="card">
   <img id="logo" src="logo.png" alt="" onerror="this.style.display='none'">
-  <div><h1>GEAR ELECTROMECHANICAL ENGINEERING<small>Thermoforming machine control  ·  v15</small></h1></div>
+  <div><h1>GEAR ELECTROMECHANICAL ENGINEERING<small>Thermoforming machine control  ·  v16</small></h1></div>
   <div class="sp"></div>
   <button class="chip" id="modeChip" type="button">MODE <b id="modeTxt">SELECT</b></button>
   <span class="chip" id="usbChip" style="cursor:pointer"><i id="usbDot"></i><span id="usbTxt">USB</span></span>
@@ -362,7 +362,7 @@ function ensureSerial(){
 
 function send(cmd){try{ensureSerial();if(usb&&window.serial)serial.write(cmd+'\n')}catch(e){}}
 function sendCfg(){send(S.timeSource==='POT'?'POTMODE':'HMIMODE');send('CFG,'+S.vac+','+S.fan+','+S.target+','+S.pcs)}
-let rxBytes=0,lastLine='';
+let rxBytes=0,lastLine='',fwVer='-',resetWhy='-',boots=[];
 function onData(buf){
  let t='';
  if(typeof buf==='string')t=buf;
@@ -386,7 +386,9 @@ function gotLine(l){
  else if(p[0]==='S'&&p.length>=5){lastRx=Date.now();mach={st:+p[1],out:+p[2],tr:+p[3],fault:+p[4]};
   if(p.length>=9)ctl={mode:+p[5],auto:+p[6],done:+p[7],asked:+p[8],ext:true};
   applyLive()}
- else if(p[0]==='E'&&p[1]==='BOOT'){lastRx=Date.now();modeSynced=false}
+ else if(p[0]==='E'&&p[1]==='BOOT'){lastRx=Date.now();modeSynced=false;bootSeen()}
+ else if(p[0]==='E'&&p[1]==='VER'){fwVer=p[2]||'-'}
+ else if(p[0]==='E'&&p[1]==='RESET'){resetWhy=p.slice(2).join(' ')||'-'}
  else if(p[0]==='E'&&p[1]==='FAULT'&&p.length>=3){mach.fault=+p[2];lastRx=Date.now()}
  else if(p[0]==='E'&&p[1]==='TARGET'){
   autoRun=false;wantStart=false;startPending=0;running=false;controllerMayRun=false;targetDone();lastRx=Date.now();
@@ -399,6 +401,13 @@ function gotLine(l){
  else if(p[0]==='E'&&p[1]==='RUNDONE'){
   lastRx=Date.now();autoRun=false;startPending=0;if(ctl.ext)runDone=ctl.asked||ctl.done;cyclesDone();
  }
+}
+/* v16: the Mega restarting again and again means its power drops (relay/buzzer load),
+   not a data error. Count restarts and say so on the screen. */
+function bootSeen(){
+ const n=Date.now();boots.push(n);boots=boots.filter(t=>n-t<30000);dlog('controller boot '+resetWhy);
+ if(boots.length>=2){$('msg').style.display='block';$('msg').style.background='#6a1f2b';
+  $('msg').textContent='Controller restarted '+boots.length+' times in 30 s (last cause: '+resetWhy+'). Its power is dropping: power the Mega from its own 9-12 V adapter and the relay board from its own 5 V.'}
 }
 function applyLive(){
  if(Date.now()<holdUntil)return;
@@ -416,7 +425,7 @@ function applyLive(){
  }
  $('tempSim').style.display='none';$('tempLive').style.display='';
  $('tempLiveV').textContent=mach.tr?'READY':'WARMING';$('tempLiveV').style.color=mach.tr?'var(--go)':'#ff7a59';
- $('usbDot').style.background='var(--go)';
+ $('usbDot').style.background='var(--go)';$('usbTxt').textContent='USB';
  const st=mach.st,o=[];BITS.forEach((n,i)=>{if(n&&((mach.out>>i)&1))o.push(n)});
  const idle=(st===0||st===15),flt=(st===16||st===17);
  const clearSteps=()=>{STEPS.forEach((_,i)=>$('s'+i).className='');$('bar').firstChild.style.width='0'};
@@ -453,7 +462,7 @@ setInterval(()=>{
   live=false;modeSynced=false;
   // Do not assume the machine stopped when USB is lost. Keep controls locked;
   // controller continues its own sequence. Reconnect/status resolves actual state.
-  $('tempSim').style.display='';$('tempLive').style.display='none';$('usbDot').style.background='var(--red)';
+  $('tempSim').style.display='';$('tempLive').style.display='none';$('usbDot').style.background='var(--red)';$('usbTxt').textContent='USB: no data';
   if(controllerMayRun||running){
    running=true;controllerMayRun=true;autoRun=true;
    setState('LINK LOST','fault');$('step').textContent='Controller running / status unknown';$('step').style.color='var(--yel)';
@@ -477,7 +486,7 @@ function dlog(t){
  if(dl.length>14)dl.shift();
  try{localStorage.setItem('usbLog',JSON.stringify(dl))}catch(e){}
 }
-dlog('--- app start v15 ---');
+dlog('--- app start v16 ---');
 /* did the previous run die in the middle of a USB step? */
 const crashed=prevLog.length>0&&/STEP [1-5]\b/.test(prevLog[prevLog.length-1]);
 const _onData=onData;
@@ -511,7 +520,7 @@ function usbConnect(drv){
    serial.open({baudRate:9600,dtr:true,rts:true},()=>{
     connecting=false;clearTimeout(connTimer);usb=true;usbSince=Date.now();
     dlog('STEP 4 port open');
-    $('usbTxt').textContent='USB';$('usbDot').style.background='var(--go)';
+    $('usbTxt').textContent='USB: waiting for data';$('usbDot').style.background='var(--yel)';
     if(!doneShown&&!fault&&!running)$('msg').style.display='none';
     dlog('STEP 5 register read');
     try{
@@ -531,7 +540,7 @@ function usbDiag(){
  const age=lastRx?Math.round((Date.now()-lastRx)/1000)+' s ago':'never';
  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
  open(`<h3>USB status</h3>
- <div style="font-size:15px;line-height:1.5">App v15 · Plugin loaded: <b>${window.serial?'yes':'NO'}</b> · Port open: <b>${usb?'yes':'no'}</b> · Data: <b>${live?'yes':'no'}</b> (${age})<br>Bytes received: <b>${rxBytes}</b> · Last line: <b>${esc(lastLine||'-')}</b><br>Last error: <b>${esc(lastErr||'-')}</b></div>
+ <div style="font-size:15px;line-height:1.5">App v16 · Firmware: <b>${esc(fwVer)}</b> · Restarts (30 s): <b>${boots.filter(t=>Date.now()-t<30000).length}</b> · Last reset: <b>${esc(resetWhy)}</b><br>Plugin loaded: <b>${window.serial?'yes':'NO'}</b> · Port open: <b>${usb?'yes':'no'}</b> · Data: <b>${live?'yes':'no'}</b> (${age})<br>Bytes received: <b>${rxBytes}</b> · Last line: <b>${esc(lastLine||'-')}</b><br>Last error: <b>${esc(lastErr||'-')}</b></div>
  <div style="font:11px monospace;background:#0b1522;border-radius:8px;padding:6px;margin-top:6px;white-space:pre-wrap;max-height:90px;overflow:auto">PREVIOUS RUN:\n${esc(prevLog.slice(-8).join('\n')||'-')}</div>
  <div style="font:11px monospace;background:#0b1522;border-radius:8px;padding:6px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:auto">THIS RUN:\n${esc(dl.slice(-5).join('\n')||'-')}</div>
  <div class="acts"><button id="c">Close</button><button class="ok" id="rc2">Connect</button></div>
@@ -549,9 +558,12 @@ document.addEventListener('deviceready',()=>{
  }else setTimeout(usbConnect,1500);
 },false);
 setInterval(()=>{
- if(usb&&!live&&Date.now()-usbSince>8000){usb=false;firstData=false;dlog('no data from the Mega');try{serial.close(()=>{},()=>{})}catch(e){}}
+ if(usb&&!live&&Date.now()-usbSince>8000){usb=false;firstData=false;dlog('no data from the Mega, bytes '+rxBytes);try{serial.close(()=>{},()=>{})}catch(e){}
+  $('usbDot').style.background='var(--red)';$('usbTxt').textContent='USB: no data';
+  if(!running){$('msg').style.display='block';$('msg').style.background='#6a1f2b';
+   $('msg').textContent='Port opened but no status lines from the Mega in 8 s (bytes received: '+rxBytes+', last line: '+(lastLine||'-')+'). Retrying. Close other USB apps (Serial USB Terminal).'}}
  ensureSerial();
- if(!crashed&&!usb&&!connecting&&window.serial&&autoTries<3&&Date.now()-T0>8000){autoTries++;usbConnect()}
+ if(!crashed&&!usb&&!connecting&&window.serial&&Date.now()-T0>8000){autoTries++;usbConnect()}
 },10000);
 
 /* fit the whole screen: fixed 1160px design width, scaled to the window, rotated if upright */
